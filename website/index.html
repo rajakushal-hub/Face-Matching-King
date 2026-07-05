@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Face Matching</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    :root {
+      --bg:        #060810;
+      --surface:   #0d1117;
+      --card:      #161b27;
+      --card2:     #1c2333;
+      --border:    #21273a;
+      --border2:   #2d3651;
+      --accent:    #7c6ff7;
+      --accent2:   #5a9cf8;
+      --glow:      rgba(124,111,247,.25);
+      --text:      #e6eaf4;
+      --muted:     #6b7694;
+      --muted2:    #8891aa;
+      --success:   #3dd68c;
+      --danger:    #f56565;
+      --radius:    16px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 20% 0%, rgba(124,111,247,.09), transparent 45%),
+        radial-gradient(circle at 85% 20%, rgba(90,156,248,.08), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 16px 64px;
+      overflow-x: hidden;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── NAV ── */
+    nav {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: clamp(32px, 6vw, 56px);
+      animation: fadeIn .5s ease both;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: clamp(.95rem, 3vw, 1.1rem);
+      letter-spacing: -.3px;
+      white-space: nowrap;
+    }
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 0 var(--glow);
+      animation: logoPulse 3s ease-in-out infinite;
+    }
+    @keyframes logoPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(124,111,247,.35); }
+      50%      { box-shadow: 0 0 0 8px rgba(124,111,247,0); }
+    }
+    .nav-badge {
+      font-size: .7rem;
+      background: rgba(124,111,247,.15);
+      color: var(--accent);
+      border: 1px solid rgba(124,111,247,.3);
+      border-radius: 20px;
+      padding: 2px 10px;
+      font-weight: 500;
+      flex-shrink: 0;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      text-align: center;
+      margin-bottom: clamp(32px, 6vw, 48px);
+      padding: 0 8px;
+      animation: fadeIn .6s ease .05s both;
+    }
+    .hero h1 {
+      font-size: clamp(1.75rem, 6vw, 3.2rem);
+      font-weight: 800;
+      letter-spacing: -.8px;
+      line-height: 1.12;
+      background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero p {
+      color: var(--muted2);
+      font-size: clamp(.85rem, 2.5vw, 1rem);
+      margin-top: 12px;
+      max-width: 440px;
+      margin-inline: auto;
+      line-height: 1.6;
+    }
+
+    /* ── MAIN CARD ── */
+    .card {
+      width: 100%;
+      max-width: 960px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: clamp(16px, 3vw, 24px);
+      padding: clamp(18px, 4vw, 36px);
+      box-shadow: 0 0 0 1px var(--border), 0 24px 64px rgba(0,0,0,.5);
+      animation: fadeIn .6s ease .1s both;
+    }
+
+    /* ── UPLOAD ZONES GRID ── */
+    .zones-grid {
+      display: grid;
+      grid-template-columns: 1fr 44px 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+    @media (max-width: 620px) {
+      .zones-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+      .zones-vs { order: 2; }
+      .zone-wrap:nth-of-type(1) { order: 1; }
+      .zone-wrap:nth-of-type(3) { order: 3; }
+    }
+
+    .zone-wrap { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+    .zone-label {
+      font-size: .74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+    }
+
+    .drop-zone {
+      height: clamp(160px, 32vw, 230px);
+      border: 2px dashed var(--border2);
+      border-radius: var(--radius);
+      background: var(--surface);
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color .2s, box-shadow .2s, background-color .2s;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--glow);
+      background-color: #0f1422;
+    }
+    .drop-zone.has-image { border-style: solid; border-color: var(--border2); }
+    .drop-zone.has-image .placeholder { display: none; }
+
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer; z-index: 4;
+    }
+
+    .placeholder {
+      display: flex; flex-direction: column;
+      align-items: center; gap: 10px;
+      pointer-events: none; padding: 16px;
+      text-align: center;
+    }
+    .placeholder .icon-wrap {
+      width: 48px; height: 48px;
+      background: var(--card2);
+      border: 1px solid var(--border2);
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform .25s ease;
+    }
+    .drop-zone:hover .placeholder .icon-wrap { transform: translateY(-3px); }
+    .placeholder .icon-wrap svg { width: 22px; height: 22px; stroke: var(--muted); }
+    .placeholder .p-title { font-size: .87rem; font-weight: 500; color: var(--muted2); }
+    .placeholder .p-sub   { font-size: .72rem; color: var(--muted); }
+
+    /* corner viewfinder brackets — face-scan aesthetic */
+    .scan-corners span {
+      position: absolute;
+      width: 18px; height: 18px;
+      border: 2px solid var(--accent);
+      opacity: 0;
+      transition: opacity .25s ease;
+      z-index: 3;
+    }
+    .drop-zone.has-image .scan-corners span { opacity: .85; }
+    .scan-corners .tl { top: 8px; left: 8px; border-right: none; border-bottom: none; border-radius: 4px 0 0 0; }
+    .scan-corners .tr { top: 8px; right: 8px; border-left: none; border-bottom: none; border-radius: 0 4px 0 0; }
+    .scan-corners .bl { bottom: 8px; left: 8px; border-right: none; border-top: none; border-radius: 0 0 0 4px; }
+    .scan-corners .br { bottom: 8px; right: 8px; border-left: none; border-top: none; border-radius: 0 0 4px 0; }
+
+    /* scanning laser line — sweeps down when image loaded, replays while analysing */
+    .scan-line {
+      position: absolute;
+      left: 0; right: 0; top: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent2), var(--accent), transparent);
+      box-shadow: 0 0 12px 1px var(--accent2);
+      opacity: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .drop-zone.has-image .scan-line {
+      animation: scanSweep 2.2s cubic-bezier(.4,0,.2,1) infinite;
+    }
+    .drop-zone.analysing .scan-line {
+      animation: scanSweep 0.9s cubic-bezier(.4,0,.2,1) infinite;
+    }
+    @keyframes scanSweep {
+      0%   { top: 0%;   opacity: 0; }
+      8%   { opacity: 1; }
+      92%  { opacity: 1; }
+      100% { top: 100%; opacity: 0; }
+    }
+
+    .img-loaded-badge {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,.65); backdrop-filter: blur(6px);
+      color: var(--success); font-size: .7rem; font-weight: 600;
+      padding: 4px 12px; border-radius: 20px;
+      border: 1px solid rgba(61,214,140,.3);
+      z-index: 3; white-space: nowrap;
+      display: none;
+    }
+    .drop-zone.has-image .img-loaded-badge { display: block; }
+
+    /* ── CONTROLS ── */
+    .controls {
+      margin-top: clamp(18px, 4vw, 24px);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .threshold-row {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      flex-wrap: wrap;
+    }
+    .threshold-row label { font-size: .82rem; color: var(--muted2); white-space: nowrap; }
+    .threshold-row input[type="range"] {
+      flex: 1; min-width: 100px; accent-color: var(--accent); cursor: pointer; height: 4px;
+    }
+    .thr-val {
+      min-width: 40px; text-align: right;
+      font-size: .9rem; font-weight: 700; color: var(--accent);
+    }
+
+    .btn-compare {
+      width: 100%; padding: 15px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      background-size: 200% 200%;
+      color: #fff; font-size: 1rem; font-weight: 700;
+      border: none; border-radius: var(--radius);
+      cursor: pointer; letter-spacing: .02em;
+      transition: opacity .2s, transform .15s, box-shadow .2s;
+      box-shadow: 0 4px 24px var(--glow);
+      touch-action: manipulation;
+    }
+    .btn-compare:hover:not(:disabled) {
+      opacity: .92; box-shadow: 0 6px 32px var(--glow);
+    }
+    .btn-compare:active:not(:disabled) { transform: scale(.98); }
+    .btn-compare:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+    .btn-compare.analysing { animation: gradientShift 1.4s ease infinite; }
+    @keyframes gradientShift {
+      0%, 100% { background-position: 0% 50%; }
+      50%      { background-position: 100% 50%; }
+    }
+
+    /* ── RESULT ── */
+    #result { margin-top: clamp(20px, 4vw, 28px); display: none; }
+
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(20px, 4vw, 28px) clamp(18px, 4vw, 32px);
+      display: flex; flex-direction: column; gap: 20px;
+      animation: fadeUp .45s cubic-bezier(.2,.8,.2,1);
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px) scale(.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .verdict-row {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px;
+    }
+    .verdict-row .label { font-size: .78rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .08em; }
+    .verdict-pill {
+      padding: 7px 20px; border-radius: 100px;
+      font-weight: 800; font-size: .95rem; letter-spacing: .04em;
+      display: inline-flex; align-items: center; gap: 8px;
+      animation: pillPop .45s cubic-bezier(.34,1.56,.64,1);
+    }
+    @keyframes pillPop {
+      0%   { transform: scale(.6); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .verdict-pill.match    { background: rgba(61,214,140,.12); color: var(--success); border: 1px solid rgba(61,214,140,.35); }
+    .verdict-pill.no-match { background: rgba(245,101,101,.12); color: var(--danger);  border: 1px solid rgba(245,101,101,.35); }
+    .verdict-pill .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: currentColor;
+      animation: dotPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: .4; transform: scale(.7); }
+    }
+
+    .metrics {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 10px;
+    }
+    @media (max-width: 480px) { .metrics { grid-template-columns: 1fr 1fr; } }
+
+    .metric-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: clamp(12px, 3vw, 16px) clamp(12px, 3vw, 18px);
+      min-width: 0;
+    }
+    .metric-box .m-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metric-box .m-value { font-size: clamp(1.25rem, 4vw, 1.6rem); font-weight: 800; margin-top: 4px; }
+    .metric-box.sim   .m-value { background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .metric-box.match-box .m-value.yes { color: var(--success); }
+    .metric-box.match-box .m-value.no  { color: var(--danger); }
+    .metric-box.thr-box .m-value { color: var(--muted2); }
+
+    .bar-section .bar-label {
+      display: flex; justify-content: space-between;
+      font-size: .76rem; color: var(--muted); margin-bottom: 8px;
+    }
+    .bar-track {
+      height: 10px; background: var(--card2);
+      border-radius: 99px; overflow: hidden;
+      position: relative;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width .8s cubic-bezier(.16,1,.3,1);
+      position: relative;
+      overflow: hidden;
+    }
+    .bar-fill.danger { background: linear-gradient(90deg, #f56565, #f59b65); }
+    .bar-fill::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+      width: 40%;
+      animation: shimmer 1.8s ease-in-out infinite;
+    }
+    @keyframes shimmer {
+      0%   { transform: translateX(-120%); }
+      100% { transform: translateX(280%); }
+    }
+
+    /* ── ERROR ── */
+    #error-box {
+      margin-top: 16px; display: none;
+      padding: 14px 16px;
+      background: rgba(245,101,101,.08);
+      border: 1px solid rgba(245,101,101,.3);
+      border-radius: 12px;
+      color: var(--danger); font-size: .87rem;
+      animation: fadeIn .3s ease;
+      word-break: break-word;
+    }
+
+    /* ── SPINNER ── */
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2.5px solid rgba(255,255,255,.25);
+      border-top-color: #fff; border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── DIVIDER ── */
+    .divider {
+      display: flex; align-items: center; gap: 16px;
+      color: var(--muted); font-size: .78rem; margin: clamp(18px, 4vw, 24px) 0 0;
+    }
+    .divider::before, .divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+
+    /* ── VS badge ── */
+    .vs-badge {
+      display: flex; align-items: center; justify-content: center;
+      width: 40px; height: 40px;
+      background: var(--card2); border: 1px solid var(--border2);
+      border-radius: 10px; font-size: .72rem; font-weight: 700;
+      color: var(--muted2); margin: auto;
+      position: relative;
+      transition: color .3s, border-color .3s;
+    }
+    .vs-badge.active {
+      color: var(--accent);
+      border-color: var(--accent);
+      animation: vsPulse 1s ease-in-out infinite;
+    }
+    @keyframes vsPulse {
+      0%, 100% { box-shadow: 0 0 0 0 var(--glow); }
+      50%      { box-shadow: 0 0 0 6px rgba(124,111,247,0); }
+    }
+    .zones-vs { display: flex; align-items: center; justify-content: center; }
+    @media (max-width: 620px) {
+      .vs-badge { width: 34px; height: 34px; transform: rotate(90deg); }
+      .vs-badge.active { transform: rotate(90deg); }
+    }
+
+    /* ── Footer note ── */
+    .footnote {
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: .78rem;
+      text-align: center;
+      max-width: 480px;
+      line-height: 1.6;
+      animation: fadeIn .6s ease .15s both;
+    }
+
+    /* ── Small-screen tightening ── */
+    @media (max-width: 400px) {
+      body { padding: 0 10px 48px; }
+      .placeholder .p-sub { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">
+    <div class="logo-icon">👑</div>
+    Face Matching King
+  </div>
+  <span class="nav-badge">v0.1.4</span>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <h1>Face Similarity<br>in Seconds</h1>
+  <p>Upload any two face images and instantly get a similarity score with a match verdict.</p>
+</div>
+
+<!-- MAIN CARD -->
+<div class="card">
+
+  <!-- UPLOAD ZONES -->
+  <div class="zones-grid">
+    <!-- Zone 1 -->
+    <div class="zone-wrap">
+      <span class="zone-label">Image 1 · Subject</span>
+      <div class="drop-zone" id="zone1">
+        <input type="file" id="file1" accept="image/*" />
+        <div class="scan-corners"><span class="tl"></span><span class="tr"></span><span class="bl"></span><span class="br"></span></div>
+        <div class="scan-line"></div>
+        <div class="placeholder">
+          <div class="icon-wrap">
+            <svg fill="none" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3 18.75V7.5A2.25 2.25 0 015.25 5.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+            </svg>
+          </div>
+          <span class="p-title">Drop image here</span>
+          <span class="p-sub">or tap to browse · JPG, PNG, TIFF</span>
+        </div>
+        <span class="img-loaded-badge">✓ Image loaded</span>
+      </div>
+    </div>
+
+    <!-- VS -->
+    <div class="zones-vs">
+      <div class="vs-badge" id="vsBadge">VS</div>
+    </div>
+
+    <!-- Zone 2 -->
+    <div class="zone-wrap">
+      <span class="zone-label">Image 2 · Compare</span>
+      <div class="drop-zone" id="zone2">
+        <input type="file" id="file2" accept="image/*" />
+        <div class="scan-corners"><span class="tl"></span><span class="tr"></span><span class="bl"></span><span class="br"></span></div>
+        <div class="scan-line"></div>
+        <div class="placeholder">
+          <div class="icon-wrap">
+            <svg fill="none" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3 18.75V7.5A2.25 2.25 0 015.25 5.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+            </svg>
+          </div>
+          <span class="p-title">Drop image here</span>
+          <span class="p-sub">or tap to browse · JPG, PNG, TIFF</span>
+        </div>
+        <span class="img-loaded-badge">✓ Image loaded</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <div class="threshold-row">
+      <label>Match threshold</label>
+      <input type="range" id="threshold" min="0.01" max="1" step="0.01" value="0.70" />
+      <span class="thr-val" id="thrVal">0.70</span>
+    </div>
+    <button class="btn-compare" id="compareBtn" disabled>Compare Faces</button>
+  </div>
+
+  <!-- ERROR -->
+  <div id="error-box"></div>
+
+  <!-- RESULT -->
+  <div id="result">
+    <div class="divider">Result</div>
+    <div class="result-card" id="resultCard">
+
+      <div class="verdict-row">
+        <span class="label">Verdict</span>
+        <span class="verdict-pill" id="verdictPill"></span>
+      </div>
+
+      <div class="metrics">
+        <div class="metric-box sim">
+          <div class="m-label">Similarity</div>
+          <div class="m-value" id="mSim">—</div>
+        </div>
+        <div class="metric-box match-box">
+          <div class="m-label">Match</div>
+          <div class="m-value" id="mMatch">—</div>
+        </div>
+        <div class="metric-box thr-box">
+          <div class="m-label">Threshold</div>
+          <div class="m-value" id="mThr">—</div>
+        </div>
+      </div>
+
+      <div class="bar-section">
+        <div class="bar-label">
+          <span>Similarity score</span>
+          <span id="barPct">0%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="barFill" style="width:0%"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div><!-- /card -->
+
+<p class="footnote">Images are processed in-memory to compute a similarity score and are not stored.</p>
+
+<script>
+  const zone1    = document.getElementById('zone1');
+  const zone2    = document.getElementById('zone2');
+  const file1    = document.getElementById('file1');
+  const file2    = document.getElementById('file2');
+  const thrEl    = document.getElementById('threshold');
+  const thrVal   = document.getElementById('thrVal');
+  const btn      = document.getElementById('compareBtn');
+  const resultEl = document.getElementById('result');
+  const errorBox = document.getElementById('error-box');
+  const vsBadge  = document.getElementById('vsBadge');
+
+  let blob1 = null, blob2 = null;
+
+  // ── Threshold slider ──
+  thrEl.addEventListener('input', () => { thrVal.textContent = parseFloat(thrEl.value).toFixed(2); });
+
+  // ── File helpers ──
+  function isTiff(file) { return /\.tiff?$/i.test(file.name) || file.type === 'image/tiff'; }
+
+  function readAsArrayBuffer(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload  = () => res(r.result);
+      r.onerror = rej;
+      r.readAsArrayBuffer(file);
+    });
+  }
+
+  async function toPreviewDataUri(file) {
+    // For TIFF: decode via UTIF if available, else show generic thumbnail
+    if (isTiff(file)) {
+      try {
+        const buffer = await readAsArrayBuffer(file);
+        if (typeof UTIF !== 'undefined') {
+          const ifds = UTIF.decode(buffer);
+          UTIF.decodeImage(buffer, ifds[0]);
+          const { width, height, data } = ifds[0];
+          const canvas = document.createElement('canvas');
+          canvas.width = width; canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          const id  = ctx.createImageData(width, height);
+          id.data.set(new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength));
+          ctx.putImageData(id, 0, 0);
+          return canvas.toDataURL('image/jpeg', 0.92);
+        }
+      } catch (_) {}
+      return null; // fallback: show "TIFF loaded" text only
+    }
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload  = () => res(r.result);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function handleFile(file, zone, num) {
+    if (!file) return;
+
+    const dataUri = await toPreviewDataUri(file);
+    if (dataUri) {
+      zone.style.backgroundImage = `url(${JSON.stringify(dataUri)})`;
+    } else {
+      zone.style.backgroundImage = 'none';
+      zone.querySelector('.placeholder .p-title').textContent = 'TIFF loaded';
+      zone.querySelector('.placeholder .p-sub').textContent   = file.name;
+      zone.querySelector('.placeholder').style.display = 'flex';
+    }
+    zone.classList.add('has-image');
+
+    // Store raw File for FormData upload
+    if (num === 1) blob1 = file;
+    else           blob2 = file;
+    checkReady();
+  }
+
+  function checkReady() {
+    const ready = !!(blob1 && blob2);
+    btn.disabled = !ready;
+    vsBadge.classList.toggle('active', ready);
+  }
+
+  // ── Drag & drop ──
+  [zone1, zone2].forEach((zone, i) => {
+    zone.addEventListener('dragenter', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', async e => {
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+      const f = e.dataTransfer.files[0];
+      if (f) await handleFile(f, zone, i + 1);
+    });
+  });
+
+  file1.addEventListener('change', () => handleFile(file1.files[0], zone1, 1));
+  file2.addEventListener('change', () => handleFile(file2.files[0], zone2, 2));
+
+  // ── Number count-up animation ──
+  function animateNumber(el, to, duration = 700, decimals = 2) {
+    const from = 0;
+    const start = performance.now();
+    function tick(now) {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3); // ease-out-cubic
+      const val = from + (to - from) * eased;
+      el.textContent = val.toFixed(decimals);
+      if (t < 1) requestAnimationFrame(tick);
+      else el.textContent = to.toFixed(decimals);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ── Submit ──
+  btn.addEventListener('click', async () => {
+    errorBox.style.display = 'none';
+    resultEl.style.display = 'none';
+    btn.disabled = true;
+    btn.classList.add('analysing');
+    btn.innerHTML = '<span class="spinner"></span>Scanning faces…';
+    zone1.classList.add('analysing');
+    zone2.classList.add('analysing');
+
+    try {
+      const form = new FormData();
+      form.append('image1',    blob1, blob1.name);
+      form.append('image2',    blob2, blob2.name);
+      form.append('threshold', thrEl.value);
+
+      const res  = await fetch('/match', { method: 'POST', body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      showResult(data);
+    } catch (err) {
+      errorBox.textContent  = `Error: ${err.message}`;
+      errorBox.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('analysing');
+      btn.innerHTML = 'Compare Faces';
+      zone1.classList.remove('analysing');
+      zone2.classList.remove('analysing');
+    }
+  });
+
+  function showResult(data) {
+    const sim  = data.similarity;
+    const pct  = Math.round(sim * 100);
+    const isMatch = data.match;
+
+    animateNumber(document.getElementById('mSim'), sim, 800, 2);
+    document.getElementById('mThr').textContent   = data.threshold;
+    document.getElementById('mMatch').textContent = isMatch ? 'Yes' : 'No';
+    document.getElementById('mMatch').className   = `m-value ${isMatch ? 'yes' : 'no'}`;
+
+    const pill = document.getElementById('verdictPill');
+    pill.innerHTML = `<span class="pulse-dot"></span>${isMatch ? 'MATCH' : 'NO MATCH'}`;
+    pill.className  = `verdict-pill ${isMatch ? 'match' : 'no-match'}`;
+
+    document.getElementById('barPct').textContent = pct + '%';
+    const bar = document.getElementById('barFill');
+    bar.style.width = '0%';
+    bar.className = `bar-fill ${isMatch ? '' : 'danger'}`;
+    setTimeout(() => { bar.style.width = pct + '%'; }, 60);
+
+    resultEl.style.display = 'block';
+    resultEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+</script>
+</body>
+</html>
