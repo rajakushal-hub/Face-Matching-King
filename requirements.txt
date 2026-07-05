@@ -1,0 +1,4 @@
+face-matching-king 
+fastapi 
+uvicorn 
+python-multipart
